@@ -2,7 +2,7 @@
 
 ![AI Resume Analyzer Logo](public/banner.png)
 
-<sub>`● DEMO`</sub>
+<h2><kbd>&nbsp;&nbsp;DEMO&nbsp;&nbsp;</kbd></h2>
 
 # AI Resume Analyzer
 
