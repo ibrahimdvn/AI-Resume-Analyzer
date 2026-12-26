@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .mark { fill: none; stroke: #252821; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) { .mark { stroke: #eeefe7; } }
+  </style>
+  <path class="mark" d="M16 6h22l12 12v35a5 5 0 0 1-5 5H16a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5Z"/>
+  <path class="mark" d="M38 6v9a3 3 0 0 0 3 3h9M19 23h12M19 32h14M19 42h5c8 0 14-3 19-9M19 50h14"/>
+  <circle cx="43" cy="31" r="3.5" fill="#a5c62a"/>
+</svg>
