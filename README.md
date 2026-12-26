@@ -1,100 +1,118 @@
+<div align="center">
+
+![AI Resume Analyzer Logo](public/logo.png)
+
 # AI Resume Analyzer
 
-![AI Resume Analyzer logo](public/logo.png)
+**PDF ve DOCX formatındaki CV’leri yerel olarak ayrıştıran, deterministik ATS uyumluluğu ölçen ve açık kaynak iş ilanlarıyla beceri bazlı eşleştirme yapan gizlilik odaklı kariyer analiz platformu.**
 
-AI Resume Analyzer, PDF ve DOCX formatındaki CV'leri FastAPI backend üzerinde ayrıştıran, ATS uyumluluğunu ve CV–iş ilanı eşleşmesini ölçen bir kariyer analiz platformudur. Hugging Face'ten `HuggingFaceTB/SmolLM2-135M-Instruct` modeli yerel olarak indirilir ve CV'den ilgili alıntıları seçmek için kullanılır. Arayüz Swiss/editorial prensipleri kullanır.
+[![React](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-111111?style=flat-square)](#mimari-ve-teknoloji-yığını)
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-111111?style=flat-square)](#mimari-ve-teknoloji-yığını)
+[![Model](https://img.shields.io/badge/Local%20LLM-SmolLM2--135M--Instruct-C6F420?style=flat-square&labelColor=111111)](#güvenilirlik-ve-grounding)
+[![SQLite](https://img.shields.io/badge/Database-SQLite-111111?style=flat-square)](#mimari-ve-teknoloji-yığını)
 
-## Mimari kararları
+</div>
 
-- **React + Vite:** Tek sayfa uygulaması için hızlı geliştirme ve küçük derleme çıktısı.
-- **Sunucu tarafı ayrıştırma:** PDF metni `pdfplumber`, DOCX metni `python-docx` ile geçici dosyada işlenir.
-- **Yerel açık kaynak modeli:** Hugging Face Transformers ile `HuggingFaceTB/SmolLM2-135M-Instruct` yerel `.hf-cache` klasörüne indirilir.
-- **SQLite hesapları:** Kullanıcı hesapları ve oturumları ile ayrı iş eşleştirme kayıtları `app.db` içinde saklanır.
-- **Modüler analiz:** PDF/DOCX ayrıştırma ve ATS puanlama backend'de, ilan eşleştirme tarayıcıda yürütülür.
-- **Deterministik puanlama:** ATS puanı rastgele LLM tahminine bırakılmaz. Kod tarafında kriter bazlı toplanır.
-- **Ayrı geçmiş:** CV analiz özetleri tarayıcıda, iş eşleştirme özetleri ise hesap bazında sunucudaki SQLite veritabanında saklanır.
+---
 
-## Puanlama formülü
+## Genel Bakış
 
-ATS puanı 100 üzerinden hesaplanır:
+**AI Resume Analyzer**, klasik "CV'yi üçüncü taraf API'ye gönderip uzun metin döndüren" araçlardan farklı olarak **kanıtlı analiz (grounding), deterministik puanlama ve yerel işleme (privacy-first)** ilkeleri üzerine kurulmuştur. Arayüzünde yapay zekâ şablon klişelerinden uzak, sade **Swiss / Editorial** tasarım dili benimsenmiştir.
 
-| Kriter | Ağırlık |
-|---|---:|
-| Bölüm yapısı | 25 |
-| Okunabilirlik | 20 |
-| Beceri kapsamı | 20 |
-| İletişim bilgileri | 15 |
-| Somut kanıt | 20 |
+### Temel Özellikler
+* **Yerel Belge Ayrıştırma:** PDF (`pdfplumber`) ve DOCX (`python-docx`) dosyalarını geçici olarak işler; taranmış (metin içermeyen) PDF'lerde OCR uyarısı verir.
+* **Şeffaf ATS Puanlaması:** Rastgele LLM tahmini yerine kod tarafında ağırlıklı, deterministik hesaplama.
+* **Kanıtlı (Grounded) Raporlama:** `HuggingFaceTB/SmolLM2-135M-Instruct` modeli yerel olarak indirilir ve yalnızca CV metninde birebir yer alan alıntıları JSON şemasıyla doğrular.
+* **Uyarlanmış Taslak Çıktısı:** Desteklenen ifade kalıplarını yeni deneyim uydurmadan iyileştirir, yapılan her değişikliği gösterir ve sonucu DOCX olarak dışa aktarır.
+* **Beceri Bazlı İş Eşleştirme:** Jobicy ve Arbeitnow’un herkese açık API’lerinden alınan ilanları tarayıcı tarafında CV becerileriyle karşılaştırır.
+* **Hesap ve Geçmiş Yönetimi:** Koyu/açık tema, profil resmi kırpma, oturum güvenliği, geçmiş kayıt yönetimi ve güvenli hesap silme.
 
-Her kriter için ek puanlama kuralları:
+---
 
-- Bölüm yapısı: tespit edilen deneyim, eğitim, beceri, proje ve sertifika bölümlerine göre en fazla 25 puan.
-- Okunabilirlik: kelime sayısı 180–900 aralığındaysa 20 puan; 120–179 aralığında 14 puan; diğerlerinde 8 puan.
-- Beceri kapsamı: tespit edilen teknik beceri başına 2 puan, en fazla 20.
-- İletişim: e-posta 8 puan, telefon 7 puan.
-- Somut kanıt: yüzde/rakam 12 puan; proje veya başarı sinyali 8 puan.
+## Mimari ve Teknoloji Yığını
 
-İş ilanları Jobicy ve Arbeitnow'un herkese açık API'lerinin ilk sayfalarından alınır. CV'deki ve ilandaki desteklenen teknik beceriler tarayıcıda karşılaştırılır; en az bir ortak becerisi olan ilanlar ortak beceri sayısına göre sıralanır ve en fazla 100 sonuç kaydedilir. Bu sıralama işe alınma olasılığını veya ilan koşullarının tamamını ölçmez; ilanın bölge ve diğer başvuru koşulları ayrıca kontrol edilmelidir. Kaynaklar sınırlıdır; tüm interneti, Türkiye ilanlarını veya tüm güncel ilanları kapsadığı garanti edilmez. Bir kaynak kullanılamadığında kısmi sonuç uyarısı gösterilir. Arbeitnow ticari kullanım için sağlayıcıyla anlaşma gerektirebilir; dağıtımdan önce kullanım koşullarını doğrulayın.
+| Katman | Teknoloji / Yaklaşım | Sorumluluk |
+| :--- | :--- | :--- |
+| **Frontend** | React + Vite | Tek sayfa uygulaması (SPA), istemci tarafı iş eşleştirme ve tema yönetimi |
+| **Backend** | FastAPI (Python) | Belge ayrıştırma, deterministik ATS hesaplama, oturum ve hesap yönetimi |
+| **Yerel LLM** | `HuggingFaceTB/SmolLM2-135M-Instruct` | `.hf-cache` altında yerel çalışan, CV alıntılarını seçip doğrulayan model |
+| **Veri Saklama** | SQLite (`app.db`) + Tarayıcı Deposu | Hesaplar, oturumlar ve iş eşleştirmeleri SQLite'ta; CV analiz özetleri tarayıcıda |
+| **İlan Kaynakları** | Jobicy & Arbeitnow API | Herkese açık ilk sayfa ilanları (15 dk bellek içi önbellekli) |
 
-## Güvenilirlik ve grounding
+> **Tasarım ve Tipografi Notu:** Arayüz fontları (*DM Sans* ve *Manrope*) ve simgeler derlemeye dahildir; çalışma zamanında Google Fonts gibi harici bir bağlantıya ihtiyaç duymaz.
 
-Genel değerlendirme, CV'de tespit edilen beceri ve bölüm başlıklarından oluşturulur ve modelin yüklenmesi beklenmeden gösterilir. Model, alıntıları arka planda hazırlar; JSON biçimindeki yanıt şema ile doğrulanır ve yalnızca CV metninde birebir bulunan alıntılar rapora eklenir. Model kullanılamadığında veya yanıtı doğrulanamadığında bu durum raporda açıkça belirtilir. İlk model indirmesi veya yüklenmesi daha uzun sürebilir. Önceki sürüm raporlarının doğrulanmamış özetlerini görmek yerine CV'yi yeniden yükleyin.
+---
 
-İçerik sekmesinde desteklenen ifade kalıpları yeni deneyim veya başarı eklenmeden otomatik değiştirilir; yapılan her değişiklik gösterilir. Uyarlanmış taslak DOCX olarak indirilebilir. Taslak çıkarılan metinden yeniden oluşturulduğundan orijinal dosyanın düzeni, tablo biçimlendirmesi, görselleri ve üst/altbilgileri korunmaz; kullanıcı indirdikten sonra taslağı kontrol etmelidir. CV metni ve taslak analiz geçmişinde saklanmaz; geçmiş raporlar için CV'nin yeniden yüklenmesi gerekir.
+## ATS Puanlama Formülü
 
-Güçlü/zayıf yönler ve yeniden yazım kartları, yüklenen CV metninden seçilen alıntılarla desteklenir. Uygulama CV'de bulunmayan deneyim veya başarı uydurmaz. Yeniden yazım önerileri, mevcut ifadelerin nasıl ölçülebilir hale getirileceğini gösteren şablon aksiyonlarıdır.
+ATS skoru **100 üzerinden** tamamen deterministik olarak hesaplanır:
 
-## Gizlilik
+| Kriter | Ağırlık | Puanlama Kuralı |
+| :--- | :---: | :--- |
+| **Bölüm yapısı** | **25** | Tespit edilen deneyim, eğitim, beceri, proje ve sertifika bölümlerine göre (maks. 25) |
+| **Okunabilirlik** | **20** | 180–900 kelime: **20** · 120–179 kelime: **14** · Diğer aralıklar: **8** |
+| **Beceri kapsamı** | **20** | Tespit edilen her teknik beceri için 2 puan (maks. 20) |
+| **Somut kanıt** | **20** | Yüzde/rakam kullanımı: **12** · Proje veya başarı sinyali: **8** |
+| **İletişim bilgileri** | **15** | E-posta: **8** · Telefon: **7** |
 
-- PDF/DOCX dosyaları yerel backend'e gönderilir ve geçici dosyalarda işlenir; işlem sonrasında geçici dosyalar silinir.
-- CV metni üçüncü taraf model API'sine gönderilmez; model yerel olarak çalışır.
-- İlanlar için tarayıcı sağlayıcılara CV veya beceri bilgisi içermeyen istekler gönderir; sağlayıcılar bağlantının IP adresini görebilir. Alınan genel ilanlar 15 dakika boyunca uygulama belleğinde önbelleğe alınır.
-- İş eşleştirmede CV yalnızca tarayıcıda okunur; sunucuya CV metni veya dosyası gönderilmez. Hesaba bağlı iş eşleştirme geçmişinde ilan özetleri, bağlantıları ve eşleşen beceriler saklanır.
-- CV analiz geçmişinde ham dosya değil yalnızca ad, tarih, puan ve yapılandırılmış analiz özeti bu tarayıcıda hesap kimliğine göre ayrı saklanır. Farklı tarayıcılarda eşitlenmez.
-- Her iki geçmiş türündeki kayıtlar silme onayından sonra tek tek kaldırılabilir.
-- Üst çubuktaki tema düğmesi açık ve koyu görünüm arasında geçiş yapar; tercih bu tarayıcıda saklanır. Destekleyen tarayıcılarda geçiş animasyonludur; hareketi azaltma tercihi açıksa animasyon kullanılmaz.
-- Profil resimleri en fazla 2 MB'lık JPEG, PNG veya WebP dosyalarından tarayıcıda kullanıcı tarafından kırpılır, ardından küçültülerek SQLite'ta saklanır. Şifre değişikliği için mevcut şifre gerekir ve diğer oturumlar kapatılır. Çıkış yapıldığında mevcut sunucu oturumu kapatılır.
-- Hesap silme şifre ve onay gerektirir; hesap, profil resmi, oturumlar, sunucudaki iş eşleştirmeleri ve silme işleminin yapıldığı tarayıcıdaki bu hesaba ait CV analizleri silinir. Diğer tarayıcılardaki kayıtlar otomatik silinemez.
-- Önceki sürümlerin hesapla ilişkilendirilmemiş tarayıcı geçmişi herhangi bir hesaba atanmaz veya uygulamada gösterilmez; sahibi belirlenemediği için tarayıcıdaki eski kayıtlar otomatik silinmez.
+### İş İlanı Eşleştirme Sınırları
+* Jobicy ve Arbeitnow’un herkese açık API’lerinin ilk sayfalarından alınan ilanlar, CV’deki desteklenen teknik becerilerle **tarayıcıda** karşılaştırılır.
+* En az 1 ortak becerisi olan ilanlar eşleşme sayısına göre sıralanır (maks. 100 sonuç).
+* Bir kaynak erişilemez olduğunda kısmi sonuç uyarısı gösterilir.
+* Bu sıralama işe alınma olasılığını ölçmez; konum ve başvuru koşulları ilanın kaynağında ayrıca kontrol edilmelidir.
+* **Ticari Kullanım Notu:** Arbeitnow ticari kullanım için sağlayıcıyla anlaşma gerektirebilir; dağıtımdan önce kullanım koşullarını doğrulayın.
 
-Taranmış PDF'lerde metin bulunmazsa kullanıcıya OCR gerektiren açık bir hata gösterilir.
+---
 
-## Kurulum
+## Güvenilirlik ve Grounding
 
-Windows PowerShell veya Terminal:
+* **Aşamalı Yanıt Akışı:** Genel değerlendirme, tespit edilen beceri ve bölüm başlıklarından anında oluşturulur. Yerel model alıntıları arka planda hazırlar (ilk indirme/yükleme zaman alabilir).
+* **Şema Doğrulama:** Model çıktısı JSON şemasıyla doğrulanır ve **yalnızca CV metninde birebir geçen alıntılar** rapora eklenir. Model kullanılamazsa veya yanıt doğrulanamazsa bu durum açıkça belirtilir.
+* **Halüsinasyon Koruması:** Yeniden yazım önerileri, yeni deneyim veya başarı uydurmadan mevcut ifadelerin nasıl ölçülebilir hale getirileceğini gösteren şablon aksiyonlarıdır.
+* **DOCX Taslak Uyarısı:** Dışa aktarılan taslak çıkarılan metinden yeniden oluşturulduğu için orijinal dosyanın tablo, görsel ve üst/altbilgi düzeni korunmaz; kullanıcı indirdikten sonra taslağı kontrol etmelidir.
+
+---
+
+## Gizlilik ve Güvenlik
+
+* **Geçici Dosya İşleme:** PDF/DOCX dosyaları yerel backend'de geçici olarak işlenir ve işlem bitince silinir. CV metni hiçbir üçüncü taraf LLM API'sine gönderilmez.
+* **İstemci Tarafı İlan Eşleştirme:** İş eşleştirme sırasında CV yalnızca tarayıcıda okunur; sunucuya CV dosyası veya metni gönderilmez. İlan API'lerine CV/beceri bilgisi içermeyen istekler atılır (sağlayıcılar bağlantı IP'sini görebilir).
+* **Ayrık Geçmiş Saklama:**
+  * *CV Analiz Geçmişi:* Ham dosya değil, yalnızca ad, tarih, puan ve yapılandırılmış özet **ilgili tarayıcıda hesap kimliğine göre** saklanır (farklı tarayıcılarda eşitlenmez).
+  * *İş Eşleştirme Geçmişi:* İlan özetleri, bağlantılar ve eşleşen beceriler sunucudaki SQLite veritabanında hesap bazında tutulur.
+* **Hesap ve Oturum Güvenliği:**
+  * Oturum çerezleri `Secure`, `HttpOnly` ve `SameSite=Strict` bayraklarını kullanır.
+  * Profil görselleri (maks. 2 MB JPEG/PNG/WebP) tarayıcıda kırpılıp küçültülerek SQLite'ta saklanır.
+  * Şifre değişikliği mevcut şifre gerektirir ve diğer tüm oturumları kapatır.
+  * Hesap silme işlemi şifre + onay gerektirir; sunucudaki tüm hesap verileri ve işlemin yapıldığı tarayıcıdaki CV analiz geçmişi silinir (diğer tarayıcılardaki yerel kayıtlar otomatik silinemez).
+* **Eski Sürüm Verileri:** Hesapla ilişkilendirilmemiş eski tarayıcı kayıtları hiçbir hesaba atanmaz, gösterilmez ve otomatik silinmez.
+
+---
+
+## Ana Ekranlar
+
+* **Landing:** Değer önerisi, çalışma adımları ve örnek analiz raporu
+* **Dashboard:** Son analizler ve özet metrikler
+* **Yeni Analiz:** PDF/DOCX yükleme, genel özet, içerik iyileştirme ve kariyer yolu
+* **İş Eşleştirme:** CV seçimi ve birden fazla kaynaktan alınan ilanların beceriye göre sıralanması
+* **Geçmiş:** Önceki yapılandırılmış rapor ve eşleştirmelere hızlı erişim
+* **Hesap Ayarları:** Profil resmi, şifre değiştirme ve hesap silme
+
+*Sayfa yenilendiğinde açık ekran ve kaydedilmiş raporlar korunur; gizlilik gereği ham CV veya kaydedilmemiş işlemler geri yüklenmez.*
+
+---
+
+## Kurulum ve Çalıştırma
+
+### 1. Ortam Değişkenleri
+`.env.example` dosyasını `.env` olarak kopyalayın. İlan çekme işlemi için internet bağlantısı gerekir; **herhangi bir API anahtarı gerekmez**.
+
+> Yeni oturum sistemine geçişte mevcut kullanıcıların bir kez yeniden giriş yapması gerekir.
+
+### 2. Yerel Geliştirme (Windows PowerShell / Terminal)
 
 ```powershell
 npm.cmd install
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 npm.cmd start
-```
-
-Üretim derlemesi:
-
-```powershell
-npm.cmd ci
-npm.cmd run build
-npm.cmd run preview
-```
-
-Arayüzün yazı tipleri ve simgeleri derlemeye dahil edilir; yazı tipleri için Google Fonts'a çalışma zamanında erişim gerekmez. DM Sans dosyaları ve lisansı projede, Manrope sürümü ise kilit dosyasında tutulur. Dağıtımda `dist` klasörünün tamamını, özellikle `assets`, favicon ve lisans dosyalarını birlikte yayınlayın; eski önbelleklerin karışmaması için sürümler arası HTML önbelleğini yenileyin. Yayın sonrası farklı ekranlarda ve tarayıcılarda yazı tiplerini, simgeleri ve yerleşimi kontrol edin. Tarayıcı ve işletim sistemi farkları nedeniyle tüm cihazlarda piksel düzeyinde aynı görünüm garanti edilemez.
-
-`vite preview` bir üretim sunucusu değildir. Herkese açık dağıtımda HTTPS sonlandıran bir ters vekil kullanın; derlenmiş arayüzü sunun ve aynı alan adındaki `/api` isteklerini yalnızca dahili FastAPI sunucusuna iletin. Oturum çerezleri `Secure`, `HttpOnly` ve `SameSite=Strict` kullanır. Yerel geliştirmede API yalnızca `localhost` veya `127.0.0.1` üzerinden HTTP ile çağrılır.
-
-**Yayın öncesi açık nokta:** Kayıt işlemi e-posta sahipliği doğrulaması yapmaz ve mevcut bir adresi bildirir. Hesap varlığının gizlenmesi için e-posta doğrulamalı kayıt akışı gerekir. Ayrıca dağıtıma uygun istek hızı ve boyut sınırlarını, izlemeyi, yedeklemeyi ve veri erişim yetkilerini yayın ortamında yapılandırın; uygulamayı bu kontroller olmadan herkese açık yayınlamayın.
-
-## Ortam değişkenleri
-
-`.env.example` dosyasını `.env` olarak kopyalayın. İlanlar için internet bağlantısı gerekir. API anahtarı gerekmez. Yeni oturum sistemi için mevcut kullanıcıların bir kez yeniden giriş yapması gerekir.
-
-## Ana ekranlar
-
-- Landing: değer önerisi, çalışma adımları ve örnek rapor
-- Dashboard: son analizler ve özet metrikler
-- Yeni Analiz: PDF/DOCX yükleme, genel özet, içerik ve kariyer yolu
-- İş Eşleştirme: CV seçimi ve birden fazla kaynaktan alınan ilanların beceriye göre sıralanması.
-- Geçmiş: önceki yapılandırılmış raporlara hızlı erişim
-- Hesap Ayarları: profil resmi, şifre değiştirme ve hesap silme
-
-Sayfa yenilendiğinde açık ekran korunur. Kaydedilmiş rapor ve iş eşleştirmeleri yeniden açılır; gizlilik için ham CV veya henüz kaydedilmemiş işlemler yenileme sonrasında geri yüklenmez.
