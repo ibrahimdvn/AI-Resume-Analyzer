@@ -2,7 +2,7 @@
 
 ![AI Resume Analyzer Logo](public/banner.png)
 
-[![Canlı Demo](https://img.shields.io/badge/▶%20Demo-Canlı%20Görüntüle-C6F420?style=for-the-badge&labelColor=111111)](https://github.com/)
+![Demo](https://img.shields.io/badge/▶%20DEMO-C6F420?style=flat-square&labelColor=111111)
 
 # AI Resume Analyzer
 
