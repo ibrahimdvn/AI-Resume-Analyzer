@@ -1,6 +1,6 @@
 <div align="center">
 
-![AI Resume Analyzer Logo](public/logo.png)
+![AI Resume Analyzer Logo](public/banner.png)
 
 # AI Resume Analyzer
 
